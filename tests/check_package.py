@@ -24,8 +24,11 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     hooks = set(re.findall(rb"\[GEODE_MODIFY_NAME\] (\S+) ", dll))
     assert hooks == {b"MenuLayer::init"}, hooks
     assert b"total-clicks" in dll
-    assert manifest["developer"] == "Cipher" and manifest["description"] == "Klick"
-    assert archive.read("about.md").strip() == b"Klick"
+    assert manifest["developer"] == "Cipher"
+    assert "joke" in manifest["tags"]
+    assert "main menu" in manifest["description"] and "click" in manifest["description"]
+    assert archive.read("about.md") == Path("about.md").read_bytes()
+    assert archive.read("logo.png").startswith(b"\x89PNG\r\n\x1a\n")
     settings = manifest["settings"]
     assert "jump-click" not in settings
     assert settings["sound"]["one-of"] == ["Mouse", "Click", "Tock", "Pop"]

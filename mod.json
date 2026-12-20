@@ -4,8 +4,9 @@
     "id": "ciphergd.uselessbutton",
     "name": "Useless Button",
     "developer": "Cipher",
-    "version": "1.2.0",
-    "description": "Klick",
+    "version": "1.2.1",
+    "description": "Adds a main menu button that clicks and keeps count for absolutely no reason.",
+    "tags": ["joke"],
     "resources": {
         "files": ["resources/*.wav", "resources/*.png", "resources/Mouse-LICENSE.txt"]
     },
