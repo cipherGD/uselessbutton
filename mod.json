@@ -1,26 +1,26 @@
 {
     "geode": "6.1.0",
     "gd": { "win": "2.2091" },
-    "id": "lukashaas28.uselessbutton",
+    "id": "ciphergd.uselessbutton",
     "name": "Useless Button",
     "developer": "Cipher",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "Klick",
     "resources": {
-        "files": ["resources/*.wav", "resources/*.png"]
+        "files": ["resources/*.wav", "resources/*.png", "resources/Mouse-LICENSE.txt"]
     },
     "settings": {
         "sound-title": { "type": "title", "name": "Sound" },
         "sound": {
             "type": "string",
             "name": "Preset",
-            "one-of": ["Click", "Tock", "Pop"],
-            "default": "Click"
+            "one-of": ["Mouse", "Click", "Tock", "Pop"],
+            "default": "Mouse"
         },
         "volume": {
             "type": "int",
             "name": "Click volume (%)",
-            "min": 0, "max": 100, "default": 90
+            "min": 0, "max": 100, "default": 50
         },
         "pitch": {
             "type": "int",
@@ -41,13 +41,13 @@
             "type": "string",
             "name": "Position",
             "one-of": ["Top right", "Left", "Right"],
-            "default": "Top right"
+            "default": "Right"
         },
         "shape": {
             "type": "string",
             "name": "Shape",
             "one-of": ["Circle", "Tile", "Hexagon"],
-            "default": "Circle"
+            "default": "Tile"
         },
         "color": {
             "type": "color",
@@ -57,7 +57,7 @@
         "size": {
             "type": "int",
             "name": "Size",
-            "min": 26, "max": 46, "default": 39
+            "min": 26, "max": 46, "default": 37
         },
         "custom-image": {
             "type": "file",

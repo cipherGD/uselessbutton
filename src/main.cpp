@@ -2,11 +2,14 @@
 #include "Click.hpp"
 
 #include <Geode/Geode.hpp>
+#include <Geode/loader/Dirs.hpp>
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/ui/NineSlice.hpp>
 #include <Geode/ui/NodeEvent.hpp>
+#include <Geode/utils/file.hpp>
 #include <asp/fs/File.hpp>
 #include <memory>
+#include <type_traits>
 #include <vector>
 
 using namespace geode::prelude;
@@ -114,13 +117,40 @@ namespace {
         return control;
     }
 
-    void migrateSettings() {
-        // Geode restores old string values even when the choice list has changed.
+    template <class T>
+    void importSetting(matjson::Value const& old, std::string_view key, T const& oldDefault) {
+        auto value = old[key].as<T>().ok();
+        if (!value) return;
+        if constexpr (std::is_same_v<T, std::string>) {
+            *value = std::string(click::englishChoice(*value));
+        }
+        if (*value != oldDefault) Mod::get()->setSettingValue<T>(key, *value);
+    }
+
+    void importLegacyData() {
         auto mod = Mod::get();
-        for (auto key : {"sound", "position", "shape"}) {
-            auto old = mod->getSettingValue<std::string_view>(key);
-            auto translated = click::englishChoice(old);
-            if (translated != old) mod->setSettingValue<std::string>(key, std::string(translated));
+        if (mod->getSaveContainerConst().contains(click::countKey)) return;
+
+        // Geode stores each ID separately. Initialize the counter even at zero
+        // so later changes and resets under the new ID always take precedence.
+        auto legacy = geode::dirs::getModsSaveDir() / "lukashaas28.uselessbutton";
+        std::uint64_t total = 0;
+        if (auto saved = geode::utils::file::readJson(legacy / "saved.json").ok()) {
+            total = (*saved)[click::countKey].as<std::uint64_t>().unwrapOr(0);
+        }
+        mod->getSavedValue<std::uint64_t>(click::countKey, total);
+
+        // Geode saves every setting, including defaults. Carry over customizations.
+        if (auto old = geode::utils::file::readJson(legacy / "settings.json").ok()) {
+            importSetting<std::string>(*old, "sound", "Click");
+            importSetting<std::string>(*old, "position", "Top right");
+            importSetting<std::string>(*old, "shape", "Circle");
+            importSetting(*old, "size", 39);
+            importSetting(*old, "volume", old->contains("jump-click") ? 70 : 90);
+            importSetting(*old, "pitch", 100);
+            importSetting(*old, "color", ccColor3B{48, 232, 218});
+            importSetting(*old, "custom-image", Path{});
+            importSetting(*old, "custom-sound", Path{});
         }
     }
 }
@@ -132,7 +162,7 @@ struct $modify(ClickMenu, MenuLayer) {
 
     bool init() {
         if (!MenuLayer::init()) return false;
-        migrateSettings();
+        importLegacyData();
         refreshButton();
         for (auto key : {"shape", "color", "size", "position", "custom-image"}) {
             this->addEventListener(SettingChangedEvent(Mod::get(), key),

@@ -14,6 +14,8 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     manifest = json.loads(archive.read("mod.json"))
     assert manifest == json.loads(Path("mod.json").read_text(encoding="utf-8"))
     mod_id = manifest["id"]
+    assert mod_id == "ciphergd.uselessbutton"
+    assert Path(sys.argv[1]).name == f"{mod_id}.geode"
     dll = archive.read(f"{mod_id}.dll")
     pe = struct.unpack_from("<I", dll, 60)[0]
     assert dll[:2] == b"MZ" and dll[pe:pe + 6] == b"PE\0\0\x64\x86"
@@ -24,12 +26,21 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     assert b"total-clicks" in dll
     assert manifest["developer"] == "Cipher" and manifest["description"] == "Klick"
     assert archive.read("about.md").strip() == b"Klick"
-    assert "jump-click" not in manifest["settings"]
-    assert manifest["settings"]["sound"]["one-of"] == ["Click", "Tock", "Pop"]
+    settings = manifest["settings"]
+    assert "jump-click" not in settings
+    assert settings["sound"]["one-of"] == ["Mouse", "Click", "Tock", "Pop"]
+    for key, default in {
+        "sound": "Mouse", "volume": 50, "pitch": 100, "position": "Right",
+        "shape": "Tile", "size": 37, "custom-image": "", "custom-sound": "",
+    }.items():
+        assert settings[key]["default"] == default, key
     print(f"{mod_id} {manifest['version']}: x64 DLL, Geode entry and main menu hook only")
 
+    license_text = archive.read(f"resources/{mod_id}/Mouse-LICENSE.txt")
+    assert license_text == Path("resources/Mouse-LICENSE.txt").read_bytes()
+    assert b"Josh Comeau" in license_text and b"MIT License" in license_text
     for name in ("circle.png", "tile.png", "hex.png", "cursor.png",
-                 "click.wav", "tock.wav", "pop.wav"):
+                 "mouse.wav", "click.wav", "tock.wav", "pop.wav"):
         data = archive.read(f"resources/{mod_id}/{name}")
         assert data == (Path("resources") / name).read_bytes()
         if name.endswith(".png"):
@@ -45,4 +56,4 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
                 assert max(map(abs, samples[:48])) > 1000  # no leading silence
                 assert samples[-1] == 0
                 print(f"{name}: {n / 48:g} ms")
-    print("All seven resources match the source files.")
+    print("First-run settings, eight assets and the recording license verified.")

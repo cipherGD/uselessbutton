@@ -30,7 +30,7 @@ static float peak(std::span<float const> samples) {
 static void checkAudio(std::string const& path) {
     auto bytes = readFile(path);
     click::Audio audio;
-    assert(audio.load(bytes, 100, 90));
+    assert(audio.load(bytes, 100, 50));
     std::array<float, 960> block{};  // 10 ms of stereo
     audio.render(block);
     assert(peak(block) == 0);
@@ -46,7 +46,7 @@ static void checkAudio(std::string const& path) {
     }
     for (int i = 0; i < 30; ++i) audio.render(block);
     assert(peak(block) == 0);
-    assert(audio.load(bytes, 100, 45));
+    assert(audio.load(bytes, 100, 25));
     audio.trigger();
     audio.render(block);
     assert(std::abs(peak(block) * 2.f - first) < .001f);
@@ -80,14 +80,16 @@ int main(int argc, char** argv) {
     static_assert(click::englishChoice("Kreis") == "Circle");
     static_assert(click::englishChoice("Kachel") == "Tile");
     static_assert(click::englishChoice("Sechseck") == "Hexagon");
+    static_assert(click::soundFile("Mouse") == "mouse.wav"sv);
     static_assert(click::soundFile("Click") == "click.wav"sv);
     static_assert(click::soundFile("Tock") == "tock.wav"sv);
     static_assert(click::soundFile("Pop") == "pop.wav"sv);
     static_assert(click::menuID("Top right") == "top-right-menu"sv);
     static_assert(click::menuID("Left") == "side-menu"sv);
     static_assert(click::menuID("Right") == "right-side-menu"sv);
+    static_assert(click::shapeFile("Tile") == "tile.png"sv);
 
-    for (auto preset : {"Click", "Tock", "Pop"}) checkAudio("resources/"s + click::soundFile(preset));
+    for (auto preset : {"Mouse", "Click", "Tock", "Pop"}) checkAudio("resources/"s + click::soundFile(preset));
     for (int i = 1; i < argc; ++i) checkAudio(argv[i]);
     click::Audio invalid;
     assert(!invalid.load({}, 100, 90));

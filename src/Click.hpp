@@ -22,6 +22,7 @@ namespace click {
     }
 
     constexpr auto soundFile(std::string_view preset) {
+        if (preset == "Mouse") return "mouse.wav";
         if (preset == "Tock") return "tock.wav";
         if (preset == "Pop") return "pop.wav";
         return "click.wav";
