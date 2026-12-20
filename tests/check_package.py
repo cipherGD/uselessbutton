@@ -20,9 +20,13 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     assert struct.unpack_from("<H", dll, pe + 22)[0] & 0x2000  # IMAGE_FILE_DLL
     assert b"geodeImplicitEntry\0" in dll
     hooks = set(re.findall(rb"\[GEODE_MODIFY_NAME\] (\S+) ", dll))
-    assert hooks == {b"MenuLayer::init", b"GJBaseGameLayer::handleButton",
-                     b"PlayLayer::resetLevel", b"PlayLayer::resume"}, hooks
-    print(f"{mod_id} {manifest['version']}: x64 DLL, Geode entry and four hooks found")
+    assert hooks == {b"MenuLayer::init"}, hooks
+    assert b"total-clicks" in dll
+    assert manifest["developer"] == "Cipher" and manifest["description"] == "Klick"
+    assert archive.read("about.md").strip() == b"Klick"
+    assert "jump-click" not in manifest["settings"]
+    assert manifest["settings"]["sound"]["one-of"] == ["Click", "Tock", "Pop"]
+    print(f"{mod_id} {manifest['version']}: x64 DLL, Geode entry and main menu hook only")
 
     for name in ("circle.png", "tile.png", "hex.png", "cursor.png",
                  "click.wav", "tock.wav", "pop.wav"):

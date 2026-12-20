@@ -3,75 +3,66 @@
     "gd": { "win": "2.2091" },
     "id": "lukashaas28.uselessbutton",
     "name": "Useless Button",
-    "developer": "lukashaas28",
-    "version": "1.0.0",
-    "description": "Ein Button im Hauptmenü. Er klickt. Das war's. Auf Wunsch klickt auch jeder Sprung von Spieler 1.",
+    "developer": "Cipher",
+    "version": "1.1.0",
+    "description": "Klick",
     "resources": {
         "files": ["resources/*.wav", "resources/*.png"]
     },
     "settings": {
-        "sound-title": { "type": "title", "name": "Klick-Sound" },
-        "jump-click": {
-            "type": "bool",
-            "name": "Klick beim Springen",
-            "description": "Spielt den Sound beim Drücken der Sprungtaste von Spieler 1 im Level. Der Button bleibt im Hauptmenü.",
-            "default": true
-        },
+        "sound-title": { "type": "title", "name": "Sound" },
         "sound": {
             "type": "string",
-            "name": "Klang",
-            "one-of": ["Klick", "Tock", "Pop"],
-            "default": "Klick"
+            "name": "Preset",
+            "one-of": ["Click", "Tock", "Pop"],
+            "default": "Click"
         },
         "volume": {
             "type": "int",
-            "name": "Lautstärke (%)",
-            "description": "Relativ zur Effektlautstärke (SFX) im Spiel.",
-            "min": 0, "max": 100, "default": 70
+            "name": "Click volume (%)",
+            "min": 0, "max": 100, "default": 90
         },
         "pitch": {
             "type": "int",
-            "name": "Tonhöhe (%)",
-            "description": "100 entspricht dem Original. Höhere Werte machen den Klick heller und kürzer.",
+            "name": "Pitch (%)",
             "min": 65, "max": 150, "default": 100
         },
         "custom-sound": {
             "type": "file",
-            "name": "Eigener Sound",
-            "description": "WAV, OGG oder MP3 bis 2 MiB und 3 Sekunden. Ersetzt den gewählten Klang. Zurücksetzen stellt ihn wieder her.",
+            "name": "Custom sound",
+            "description": "Up to 3 seconds and 2 MiB. Reset to use presets.",
             "default": "",
             "control": {
                 "filters": [{ "description": "Audio", "files": ["*.wav", "*.ogg", "*.mp3"] }]
             }
         },
-        "button-title": { "type": "title", "name": "Button im Hauptmenü" },
+        "button-title": { "type": "title", "name": "Button" },
         "position": {
             "type": "string",
             "name": "Position",
-            "one-of": ["Oben rechts", "Links", "Rechts"],
-            "default": "Oben rechts"
+            "one-of": ["Top right", "Left", "Right"],
+            "default": "Top right"
         },
         "shape": {
             "type": "string",
-            "name": "Form",
-            "one-of": ["Kreis", "Kachel", "Sechseck"],
-            "default": "Kreis"
+            "name": "Shape",
+            "one-of": ["Circle", "Tile", "Hexagon"],
+            "default": "Circle"
         },
         "color": {
             "type": "color",
-            "name": "Buttonfarbe",
-            "description": "Färbt die mitgelieferten Designs. Eigene Bilder behalten ihre Originalfarben.",
+            "name": "Button color",
             "default": "#30e8da"
         },
         "size": {
             "type": "int",
-            "name": "Größe",
+            "name": "Size",
             "min": 26, "max": 46, "default": 39
         },
         "custom-image": {
             "type": "file",
-            "name": "Eigenes PNG",
-            "description": "Ersetzt Form und Farbe. Bis 1024 x 1024 Pixel und 5 MiB. Zurücksetzen zeigt das gewählte Design wieder an.",
+            "name": "Custom image",
+            "description": "PNG up to 1024 x 1024 and 5 MiB. Replaces shape and color.",
             "default": "",
             "control": {
                 "filters": [{ "description": "PNG", "files": ["*.png"] }]

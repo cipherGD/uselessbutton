@@ -3,10 +3,24 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <span>
+#include <string>
 #include <string_view>
 
 namespace click {
+    // Convert display values saved by v1.0 before the settings view opens.
+    constexpr std::string_view englishChoice(std::string_view value) {
+        if (value == "Klick") return "Click";
+        if (value == "Links") return "Left";
+        if (value == "Rechts") return "Right";
+        if (value == "Oben rechts") return "Top right";
+        if (value == "Kreis") return "Circle";
+        if (value == "Kachel") return "Tile";
+        if (value == "Sechseck") return "Hexagon";
+        return value;
+    }
+
     constexpr auto soundFile(std::string_view preset) {
         if (preset == "Tock") return "tock.wav";
         if (preset == "Pop") return "pop.wav";
@@ -14,31 +28,28 @@ namespace click {
     }
 
     constexpr auto shapeFile(std::string_view shape) {
-        if (shape == "Kachel") return "tile.png";
-        if (shape == "Sechseck") return "hex.png";
+        if (shape == "Tile") return "tile.png";
+        if (shape == "Hexagon") return "hex.png";
         return "circle.png";
     }
 
     constexpr auto menuID(std::string_view position) {
-        if (position == "Links") return "side-menu";
-        if (position == "Rechts") return "right-side-menu";
+        if (position == "Left") return "side-menu";
+        if (position == "Right") return "right-side-menu";
         return "top-right-menu";
     }
 
-    constexpr float gain(float sfx, int percent) {
-        return std::clamp(sfx, 0.f, 1.f) * std::clamp(percent, 0, 100) / 100.f;
+    constexpr auto countKey = "total-clicks";
+
+    constexpr std::uint64_t increment(std::uint64_t count) {
+        return count == std::numeric_limits<std::uint64_t>::max() ? count : count + 1;
     }
 
-    // Only track P1 jump transitions. Other inputs must not re-arm a held jump.
-    struct JumpPress {
-        bool held = false;
-        bool update(bool down, bool playerOne, bool jump) {
-            if (!playerOne || !jump) return false;
-            bool pressed = down && !held;
-            held = down;
-            return pressed;
-        }
-    };
+    inline std::string formatCount(std::uint64_t count) {
+        auto text = std::to_string(count);
+        for (auto i = text.size(); i > 3; i -= 3) text.insert(i - 3, 1, ',');
+        return text;
+    }
 
     // Bound the decoded allocation before giving a user-selected file to Cocos.
     constexpr bool fitsPng(std::span<std::uint8_t const> bytes) {

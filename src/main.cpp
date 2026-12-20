@@ -1,12 +1,11 @@
+#include "Audio.hpp"
 #include "Click.hpp"
 
 #include <Geode/Geode.hpp>
-#include <Geode/loader/GameEvent.hpp>
-#include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/MenuLayer.hpp>
-#include <Geode/modify/PlayLayer.hpp>
+#include <Geode/ui/NineSlice.hpp>
+#include <Geode/ui/NodeEvent.hpp>
 #include <asp/fs/File.hpp>
-#include <fmod.hpp>
 #include <memory>
 #include <vector>
 
@@ -23,78 +22,6 @@ namespace {
         if (file->readExact(bytes).isErr()) return {};
         return bytes;
     }
-
-    // FMOD copies OPENMEMORY samples. Each click gets its own channel so fast
-    // taps can overlap, without opening files in the gameplay input hook.
-    FMOD::Sound* loadSample(FMOD::System* system, Path const& path) {
-        auto bytes = readAsset(path, 2 * 1024 * 1024);
-        if (bytes.empty()) return nullptr;
-        FMOD_CREATESOUNDEXINFO info{};
-        info.cbsize = sizeof(info);
-        info.length = static_cast<unsigned>(bytes.size());
-        FMOD::Sound* sound = nullptr;
-        auto mode = FMOD_OPENMEMORY | FMOD_CREATESAMPLE | FMOD_LOOP_OFF | FMOD_2D;
-        if (system->createSound(reinterpret_cast<char const*>(bytes.data()), mode,
-                                &info, &sound) != FMOD_OK) return nullptr;
-
-        unsigned ms = 0;
-        if (sound->getLength(&ms, FMOD_TIMEUNIT_MS) != FMOD_OK || !ms || ms > 3000) {
-            sound->release();
-            return nullptr;
-        }
-        return sound;
-    }
-
-    struct ClickAudio {
-        FMOD::Sound* sample = nullptr;
-        FMOD::System* owner = nullptr;
-
-        void clear() {
-            if (sample) {
-                auto engine = FMODAudioEngine::get();
-                if (engine && engine->m_system == owner) sample->release();
-            }
-            sample = nullptr;
-            owner = nullptr;
-        }
-
-        void prepare() {
-            auto engine = FMODAudioEngine::get();
-            if (!engine || !engine->m_system) return;
-            if (sample && owner == engine->m_system) return;
-            // Sounds are owned by the system and expire if the system is replaced.
-            owner = engine->m_system;
-            sample = nullptr;
-            auto mod = Mod::get();
-            auto custom = mod->getSettingValue<Path>("custom-sound");
-            if (!custom.empty()) {
-                sample = loadSample(owner, custom);
-                if (!sample) {
-                    Notification::create("Sound ungültig. Nutze Vorgabe.", NotificationIcon::Warning)->show();
-                }
-            }
-            if (!sample) {
-                auto name = click::soundFile(mod->getSettingValue<std::string_view>("sound"));
-                sample = loadSample(owner, mod->getResourcesDir() / name);
-            }
-            if (!sample) log::warn("Could not load the bundled click sample");
-        }
-
-        void play() const {
-            auto engine = FMODAudioEngine::get();
-            if (!sample || !engine || engine->m_system != owner) return;
-            auto mod = Mod::get();
-            float volume = click::gain(engine->m_sfxVolume, mod->getSettingValue<int>("volume"));
-            if (volume <= 0.f) return;
-            FMOD::Channel* channel = nullptr;
-            if (owner->playSound(sample, nullptr, true, &channel) != FMOD_OK) return;
-            channel->setVolume(volume);
-            channel->setPitch(mod->getSettingValue<int>("pitch") / 100.f);
-            channel->setPaused(false);
-        }
-    };
-
-    ClickAudio audio;
 
     CCSprite* loadPng(Path const& path) {
         auto bytes = readAsset(path, 5 * 1024 * 1024);
@@ -115,7 +42,7 @@ namespace {
         if (!custom.empty()) {
             face = loadPng(custom);
             if (!face) {
-                Notification::create("PNG ungültig. Nutze Vorgabe.", NotificationIcon::Warning)->show();
+                Notification::create("Invalid PNG. Using preset.", NotificationIcon::Warning)->show();
             }
         }
         if (!face) {
@@ -139,32 +66,84 @@ namespace {
         icon->addChild(face);
         return icon;
     }
-}
 
-$on_game(Loaded) {
-    listenForAllSettingChanges([](std::string_view key, std::shared_ptr<Setting>) {
-        if (key == "sound" || key == "custom-sound") {
-            audio.clear();
-            audio.prepare();
+    void updateCount(CCLabelBMFont* label, std::uint64_t total, bool animate) {
+        label->setString(click::formatCount(total).c_str());
+        label->stopAllActions();
+        auto scale = std::min(.53f, 40.f / std::max(label->getContentWidth(), 1.f));
+        label->setScale(animate ? scale * 1.13f : scale);
+        if (animate) label->runAction(CCScaleTo::create(.13f, scale));
+    }
+
+    // Keep the whole control inside its layout slot, including on the side rails.
+    CCSprite* makeControl(CCSprite* icon, bool stacked) {
+        auto side = icon->getContentWidth();
+        auto control = CCSprite::create();
+        float width = stacked ? 48.f : 50.f + side;
+        float height = stacked ? side + 27.f : std::max(32.f, side);
+        control->setContentSize({width, height});
+
+        auto badge = CCNode::create();
+        badge->setContentSize({48.f, 26.f});
+        badge->setAnchorPoint({.5f, .5f});
+        badge->setPosition(stacked ? CCPoint{24, 13} : CCPoint{24, height / 2});
+        control->addChild(badge);
+        for (bool inner : {false, true}) {
+            auto panel = NineSlice::create("square02b_001.png");
+            if (!panel) continue;
+            panel->setScaleMultiplier(.22f);
+            panel->setContentSize(inner ? CCSize{46, 24} : CCSize{48, 26});
+            panel->setPosition({24, 13});
+            panel->setColor(inner ? ccColor3B{15, 24, 48} : ccColor3B{95, 231, 222});
+            badge->addChild(panel);
         }
-    });
+        auto caption = CCLabelBMFont::create("CLICKS", "bigFont.fnt");
+        caption->setPosition({24, 19.5f});
+        caption->setColor({154, 251, 244});
+        caption->setScale(.24f);
+        badge->addChild(caption);
+
+        auto number = CCLabelBMFont::create("0", "goldFont.fnt");
+        number->setID("click-count"_spr);
+        number->setPosition({24, 8.5f});
+        badge->addChild(number);
+        updateCount(number, Mod::get()->getSavedValue<std::uint64_t>(click::countKey), false);
+
+        icon->setPosition(stacked ? CCPoint{24, height - side / 2} : CCPoint{width - side / 2, height / 2});
+        control->addChild(icon);
+        return control;
+    }
+
+    void migrateSettings() {
+        // Geode restores old string values even when the choice list has changed.
+        auto mod = Mod::get();
+        for (auto key : {"sound", "position", "shape"}) {
+            auto old = mod->getSettingValue<std::string_view>(key);
+            auto translated = click::englishChoice(old);
+            if (translated != old) mod->setSettingValue<std::string>(key, std::string(translated));
+        }
+    }
 }
 
-$on_game(Exiting) {
-    audio.clear();
-}
+struct $modify(ClickMenu, MenuLayer) {
+    struct Fields {
+        std::unique_ptr<click::Audio> audio;
+    };
 
-class $modify(ClickMenu, MenuLayer) {
     bool init() {
         if (!MenuLayer::init()) return false;
-        audio.prepare();
+        migrateSettings();
         refreshButton();
-        // These listeners go away with this menu, even if a different mod
-        // keeps the scene alive while Geode's settings are open.
         for (auto key : {"shape", "color", "size", "position", "custom-image"}) {
             this->addEventListener(SettingChangedEvent(Mod::get(), key),
                 [this](std::shared_ptr<Setting>) { refreshButton(); });
         }
+        for (auto key : {"sound", "custom-sound", "volume", "pitch"}) {
+            this->addEventListener(SettingChangedEvent(Mod::get(), key),
+                [this](std::shared_ptr<Setting>) { m_fields->audio.reset(); });
+        }
+        // Stop even long custom clips when leaving the menu.
+        this->addOnExitCallback([this] { m_fields->audio.reset(); });
         return true;
     }
 
@@ -184,44 +163,58 @@ class $modify(ClickMenu, MenuLayer) {
             old->removeFromParentAndCleanup(true);
             if (parent != menu) parent->updateLayout();
         }
-        auto button = CCMenuItemSpriteExtra::create(icon, this, menu_selector(ClickMenu::onClick));
+        auto control = makeControl(icon, menu != this->getChildByID("top-right-menu"));
+        auto button = CCMenuItemSpriteExtra::create(control, this, menu_selector(ClickMenu::onClick));
         button->setID("click-button"_spr);
-        button->m_scaleMultiplier = .87f;
+        button->m_scaleMultiplier = .92f;
         button->m_selectSound.clear();
         button->m_activateSound.clear();
         menu->addChild(button);
         menu->updateLayout();
     }
 
-    void onClick(CCObject*) {
-        audio.play();
-    }
-};
-
-struct $modify(ClickPlayLayer, PlayLayer) {
-    struct Fields { click::JumpPress jump; };
-
-    void resetLevel() {
-        m_fields->jump = {};
-        PlayLayer::resetLevel();
-    }
-
-    void resume() {
-        m_fields->jump = {};
-        PlayLayer::resume();
-    }
-};
-
-class $modify(ClickInput, GJBaseGameLayer) {
-    void handleButton(bool down, int button, bool isPlayer1) {
-        auto play = PlayLayer::get();
-        bool pressed = false;
-        if (play && static_cast<GJBaseGameLayer*>(this) == play && !play->m_isPaused) {
-            auto& jump = static_cast<ClickPlayLayer*>(play)->m_fields->jump;
-            pressed = jump.update(down, isPlayer1, button == static_cast<int>(PlayerButton::Jump));
+    void playClick() {
+        auto mod = Mod::get();
+        int volume = mod->getSettingValue<int>("volume");
+        if (volume <= 0) return;
+        auto& audio = m_fields->audio;
+        if (!audio) {
+            audio = std::make_unique<click::Audio>();
+            int pitch = mod->getSettingValue<int>("pitch");
+            auto load = [&](Path const& path) {
+                return audio->load(readAsset(path, 2 * 1024 * 1024), pitch, volume);
+            };
+            auto custom = mod->getSettingValue<Path>("custom-sound");
+            if (custom.empty() || !load(custom)) {
+                if (!custom.empty()) {
+                    Notification::create("Invalid sound. Using preset.", NotificationIcon::Warning)->show();
+                }
+                auto name = click::soundFile(mod->getSettingValue<std::string_view>("sound"));
+                if (!load(mod->getResourcesDir() / name)) {
+                    log::warn("Could not decode {}", name);
+                    audio.reset();
+                }
+            }
         }
-        // Always forward the original input once, before doing any audio work.
-        GJBaseGameLayer::handleButton(down, button, isPlayer1);
-        if (pressed && Mod::get()->getSettingValue<bool>("jump-click")) audio.play();
+        if (audio && audio->open()) {
+            audio->trigger();
+        } else {
+            // Use the game's normal effect route if the OS device is unavailable.
+            auto path = mod->getResourcesDir() / click::soundFile(mod->getSettingValue<std::string_view>("sound"));
+            log::warn("Using the game's SFX output for the click");
+            FMODAudioEngine::get()->playEffect(path.string(), mod->getSettingValue<int>("pitch") / 100.f,
+                                               0.f, volume / 100.f);
+        }
+    }
+
+    void onClick(CCObject* sender) {
+        auto mod = Mod::get();
+        auto total = click::increment(mod->getSavedValue<std::uint64_t>(click::countKey));
+        mod->setSavedValue(click::countKey, total);
+        auto button = static_cast<CCMenuItemSpriteExtra*>(sender);
+        if (auto number = button->getChildByIDRecursive("click-count"_spr)) {
+            updateCount(static_cast<CCLabelBMFont*>(number), total, true);
+        }
+        playClick();
     }
 };
