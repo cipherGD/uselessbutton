@@ -1,0 +1,29 @@
+name: Useless Button (Windows)
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: geode-sdk/build-geode-mod@dce36b35e1c3d9d8af92347760b12eba3caf4004
+        with:
+          target: Win64
+          bindings-ref: 6a18740ca02332f6a2424fb14b8db39060717cb0
+      - name: Check click logic and package
+        shell: bash
+        run: |
+          clang++ -std=c++23 tests/click.cpp -o build/click-test.exe
+          ./build/click-test.exe
+          python tests/check_package.py build/lukashaas28.uselessbutton.geode
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Useless-Button-Windows
+          path: build/lukashaas28.uselessbutton.geode
+          if-no-files-found: error

@@ -1,0 +1,81 @@
+{
+    "geode": "6.1.0",
+    "gd": { "win": "2.2091" },
+    "id": "lukashaas28.uselessbutton",
+    "name": "Useless Button",
+    "developer": "lukashaas28",
+    "version": "1.0.0",
+    "description": "Ein Button im Hauptmenü. Er klickt. Das war's. Auf Wunsch klickt auch jeder Sprung von Spieler 1.",
+    "resources": {
+        "files": ["resources/*.wav", "resources/*.png"]
+    },
+    "settings": {
+        "sound-title": { "type": "title", "name": "Klick-Sound" },
+        "jump-click": {
+            "type": "bool",
+            "name": "Klick beim Springen",
+            "description": "Spielt den Sound beim Drücken der Sprungtaste von Spieler 1 im Level. Der Button bleibt im Hauptmenü.",
+            "default": true
+        },
+        "sound": {
+            "type": "string",
+            "name": "Klang",
+            "one-of": ["Klick", "Tock", "Pop"],
+            "default": "Klick"
+        },
+        "volume": {
+            "type": "int",
+            "name": "Lautstärke (%)",
+            "description": "Relativ zur Effektlautstärke (SFX) im Spiel.",
+            "min": 0, "max": 100, "default": 70
+        },
+        "pitch": {
+            "type": "int",
+            "name": "Tonhöhe (%)",
+            "description": "100 entspricht dem Original. Höhere Werte machen den Klick heller und kürzer.",
+            "min": 65, "max": 150, "default": 100
+        },
+        "custom-sound": {
+            "type": "file",
+            "name": "Eigener Sound",
+            "description": "WAV, OGG oder MP3 bis 2 MiB und 3 Sekunden. Ersetzt den gewählten Klang. Zurücksetzen stellt ihn wieder her.",
+            "default": "",
+            "control": {
+                "filters": [{ "description": "Audio", "files": ["*.wav", "*.ogg", "*.mp3"] }]
+            }
+        },
+        "button-title": { "type": "title", "name": "Button im Hauptmenü" },
+        "position": {
+            "type": "string",
+            "name": "Position",
+            "one-of": ["Oben rechts", "Links", "Rechts"],
+            "default": "Oben rechts"
+        },
+        "shape": {
+            "type": "string",
+            "name": "Form",
+            "one-of": ["Kreis", "Kachel", "Sechseck"],
+            "default": "Kreis"
+        },
+        "color": {
+            "type": "color",
+            "name": "Buttonfarbe",
+            "description": "Färbt die mitgelieferten Designs. Eigene Bilder behalten ihre Originalfarben.",
+            "default": "#30e8da"
+        },
+        "size": {
+            "type": "int",
+            "name": "Größe",
+            "min": 26, "max": 46, "default": 39
+        },
+        "custom-image": {
+            "type": "file",
+            "name": "Eigenes PNG",
+            "description": "Ersetzt Form und Farbe. Bis 1024 x 1024 Pixel und 5 MiB. Zurücksetzen zeigt das gewählte Design wieder an.",
+            "default": "",
+            "control": {
+                "filters": [{ "description": "PNG", "files": ["*.png"] }]
+            }
+        }
+    }
+}
